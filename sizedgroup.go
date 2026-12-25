@@ -15,7 +15,7 @@ type SizedGroup struct {
 	admit Locker // caps calls in flight with DiscardAfterThreshold above size, nil otherwise
 }
 
-// NewSizedGroup makes wait group with limited size alive goroutines
+// NewSizedGroup makes a wait group that limits how many functions run concurrently.
 func NewSizedGroup(size int, opts ...GroupOption) *SizedGroup {
 	res := SizedGroup{sema: NewSemaphore(size)}
 	res.ctx = context.Background()
