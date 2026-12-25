@@ -7,9 +7,9 @@ import (
 	"sync"
 )
 
-// ErrSizedGroup is a SizedGroup with error control. Works the same as errgrp.Group, i.e. returns first error.
-// Can work as regular errgrp.Group or with early termination. Thread safe.
-// ErrSizedGroup interface enforces constructor usage and doesn't allow direct creation of errSizedGroup
+// ErrSizedGroup is a SizedGroup with error control. Works like errgroup.Group, but Wait returns all collected errors.
+// TermOnErr adds early termination. Thread safe.
+// Use NewErrSizedGroup to make it, the zero value is not usable.
 type ErrSizedGroup struct {
 	options
 	wg   sync.WaitGroup
@@ -21,7 +21,7 @@ type ErrSizedGroup struct {
 
 // NewErrSizedGroup makes wait group with limited size alive goroutines.
 // By default, all goroutines will be started but will wait inside.
-// For limited number of goroutines use Preemptive() options.
+// To limit the number of goroutines use the Preemptive option.
 // TermOnErr will skip (won't start) all other goroutines if any error returned.
 func NewErrSizedGroup(size int, options ...GroupOption) *ErrSizedGroup {
 	res := ErrSizedGroup{
@@ -37,8 +37,8 @@ func NewErrSizedGroup(size int, options ...GroupOption) *ErrSizedGroup {
 }
 
 // Go calls the given function in a new goroutine.
-// The first call to return a non-nil error cancels the group if termOnError; its error will be
-// returned by Wait. If no termOnError all errors will be collected in multierror.
+// With TermOnErr, calls not started by the time of the first error are skipped, and the running ones finish.
+// Wait returns all collected errors as *MultiError.
 // With Context, a call not started by the time ctx is canceled is skipped, with or without termOnError,
 // and ctx.Err() is recorded once. Calls already running are not interrupted and keep their own errors.
 func (g *ErrSizedGroup) Go(f func() error) {

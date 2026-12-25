@@ -5,9 +5,9 @@ import (
 	"sync"
 )
 
-// SizedGroup has the same role as WaitingGroup but adds a limit of the amount of goroutines started concurrently.
-// Uses similar Go() scheduling as errgrp.Group, thread safe.
-// SizedGroup interface enforces constructor usage and doesn't allow direct creation of sizedGroup
+// SizedGroup has the same role as sync.WaitGroup but limits how many of the given functions run concurrently.
+// Uses similar Go() scheduling as errgroup.Group, thread safe.
+// Use NewSizedGroup to make it, the zero value is not usable.
 type SizedGroup struct {
 	options
 	wg    sync.WaitGroup
@@ -31,7 +31,9 @@ func NewSizedGroup(size int, opts ...GroupOption) *SizedGroup {
 }
 
 // Go calls the given function in a new goroutine.
-// Every call will be unblocked, but some goroutines may wait if semaphore locked.
+// By default the call returns at once, and the goroutine waits for a free slot if there is none.
+// With Preemptive the call itself waits for the slot. Discard drops the call in place of waiting,
+// and DiscardAfterThreshold never blocks and drops the calls above the threshold, or above the size if it is larger.
 func (g *SizedGroup) Go(fn func(ctx context.Context)) {
 	canceled := func() bool {
 		select {

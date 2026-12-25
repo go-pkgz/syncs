@@ -13,7 +13,7 @@ The `syncs` package offers extra synchronization primitives, such as `Semaphore`
 ### Semaphore
 
 `Semaphore` implements the `sync.Locker` interface with an additional `TryLock` function and a specified capacity. 
-It is thread-safe. The `Lock` function increases the count, while Unlock decreases it. When the count is 0, `Unlock` will block, and `Lock` will block until the count is greater than 0. The `TryLock` function will return false if locking failed (i.e. semaphore is locked) and true otherwise.
+It is thread-safe. The `Lock` function increases the count, while Unlock decreases it. When the count is 0, `Unlock` will block, and when the count is at the capacity, `Lock` will block until the count decreases. The `TryLock` function will return false if locking failed (i.e. semaphore is locked) and true otherwise.
 
 ```go
 	sema := syncs.NewSemaphore(10) // make semaphore with 10 initial capacity
@@ -50,7 +50,7 @@ Another option is `Discard`, which will skip (won't start) goroutines if the sem
 
 
 ```go
-	swg := syncs.NewSizedGroup(5, Discard) // wait group with max size=5 and discarding extra goroutines
+	swg := syncs.NewSizedGroup(5, syncs.Discard) // wait group with max size=5 and discarding extra goroutines
 	for i :=0; i<10; i++ {
 		swg.Go(func(ctx context.Context){
 			doThings(ctx) // only 5 of these will run in parallel and 5 other can be discarded
@@ -74,15 +74,15 @@ Another option is `Discard`, which will skip (won't start) goroutines if the sem
 
 ### ErrSizedGroup
 
-`ErrSizedGroup` is a `SizedGroup` with error control. It works the same as `errgrp.Group`, i.e., it returns the first error. 
-It can work as a regular errgrp.Group or with early termination. It is thread-safe.
+`ErrSizedGroup` is a `SizedGroup` with error control. It works like `errgroup.Group`, but `Wait` returns all the collected errors.
+It is thread-safe.
 
 
 `ErrSizedGroup` supports both in-goroutine-wait as well as outside of goroutine wait with `Preemptive` and `Discard` options (see above). Other options include `TermOnErr`, which skips (won't start) all other goroutines if any error is returned, and `Context` for early termination/timeouts. Once the context is canceled, functions that have not started yet are skipped, with or without `TermOnErr`, and the context error is recorded once. Functions already running are not interrupted and keep their own errors.
 
 
 ```go
-	ewg := syncs.NewErrSizedGroup(5, syncs.Preemptive) // error wait group with max size=5, don't try to start more if any error happened
+	ewg := syncs.NewErrSizedGroup(5, syncs.Preemptive, syncs.TermOnErr) // error wait group with max size=5, don't try to start more if any error happened
 	for i :=0; i<10; i++ {
 		ewg.Go(func() error { // Go here could be blocked if trying to run >5 at the same time 
 			err := doThings(ctx)     // only 5 of these will run in parallel

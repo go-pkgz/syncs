@@ -521,7 +521,7 @@ func TestErrorSizedGroup_CancelWithActiveErrors(t *testing.T) {
 	assert.Len(t, merr.Errors(), N+1)
 }
 
-// illustrates the use of a SizedGroup for concurrent, limited execution of goroutines.
+// illustrates the use of an ErrSizedGroup for concurrent, limited execution of goroutines.
 func ExampleErrSizedGroup_go() {
 
 	// create sized waiting group allowing maximum 10 goroutines
