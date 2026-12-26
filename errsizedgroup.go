@@ -42,84 +42,49 @@ func NewErrSizedGroup(size int, options ...GroupOption) *ErrSizedGroup {
 // With Context, a call not started by the time ctx is canceled is skipped, with or without termOnError,
 // and ctx.Err() is recorded once. Calls already running are not interrupted and keep their own errors.
 func (g *ErrSizedGroup) Go(f func() error) {
-
-	canceled := func() bool {
-		if g.ctx == nil {
-			return false
-		}
-		select {
-		case <-g.ctx.Done():
-			return true
-		default:
-			return false
-		}
-	}
-
-	if canceled() {
-		g.errOnce.Do(func() {
-			// don't repeat this error
-			g.err.append(g.ctx.Err())
-		})
+	if g.recordCancellation() {
 		return
 	}
 
 	g.wg.Add(1)
-
-	isLocked := false
-	if g.preLock {
-		lockOk := g.sema.TryLock()
-		if lockOk {
-			isLocked = true
-		}
-		if !lockOk && g.discardIfFull {
-			// lock failed and discardIfFull is set, discard this goroutine
-			g.wg.Done()
-			return
-		}
-		if !lockOk && !g.discardIfFull {
-			g.sema.Lock() // make sure we have block until lock is acquired
-			isLocked = true
-		}
+	if g.preLock && !lockOrDiscard(g.sema, g.discardIfFull) {
+		g.wg.Done()
+		return
 	}
 
 	go func() {
 		defer g.wg.Done()
-
-		// terminated will be true if any error happened before and g.termOnError
-		terminated := func() bool {
-			if !g.termOnError {
-				return false
-			}
-			return g.err.ErrorOrNil() != nil
-		}
-
-		defer func() {
-			if isLocked {
-				g.sema.Unlock()
-			}
-		}()
-
 		if !g.preLock {
 			g.sema.Lock()
-			isLocked = true
 		}
+		defer g.sema.Unlock()
 
-		// checked before terminated, a recorded callback error would hide the cancellation otherwise
-		if canceled() {
-			g.errOnce.Do(func() {
-				g.err.append(g.ctx.Err())
-			})
+		// record cancellation even if a callback error already stopped the group
+		if g.recordCancellation() {
 			return
 		}
-
-		if terminated() {
-			return // terminated due prev error, don't run anything in this group anymore
+		if g.termOnError && g.err.ErrorOrNil() != nil {
+			return
 		}
 
 		if err := f(); err != nil {
 			g.err.append(err)
 		}
 	}()
+}
+
+// recordCancellation reports whether ctx is canceled and records its error the first time.
+func (g *ErrSizedGroup) recordCancellation() bool {
+	if g.ctx == nil {
+		return false
+	}
+	select {
+	case <-g.ctx.Done():
+		g.errOnce.Do(func() { g.err.append(g.ctx.Err()) })
+		return true
+	default:
+		return false
+	}
 }
 
 // Wait blocks until all function calls from the Go method have returned, then
@@ -176,7 +141,5 @@ func (m *MultiError) Errors() []error {
 
 // Unwrap returns all errors collected, allows errors.Is and errors.As to match any of them
 func (m *MultiError) Unwrap() []error {
-	m.lock.Lock()
-	defer m.lock.Unlock()
-	return slices.Clone(m.errors)
+	return m.Errors()
 }

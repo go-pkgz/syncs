@@ -40,3 +40,15 @@ func (s *semaphore) TryLock() bool {
 		return false
 	}
 }
+
+// lockOrDiscard waits for a permit, or with discardIfFull returns false if none is free.
+func lockOrDiscard(s Locker, discardIfFull bool) bool {
+	if s.TryLock() {
+		return true
+	}
+	if discardIfFull {
+		return false
+	}
+	s.Lock()
+	return true
+}
