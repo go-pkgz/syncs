@@ -411,6 +411,14 @@ func TestErrorSizedGroup_MultiError(t *testing.T) {
 	assert.Len(t, merr.Errors(), 10)
 }
 
+func TestMultiError_Empty(t *testing.T) {
+	var err MultiError
+	require.NoError(t, err.ErrorOrNil())
+	assert.Empty(t, err.Error())
+	assert.Empty(t, err.Errors())
+	assert.Empty(t, err.Unwrap())
+}
+
 func TestErrorSizedGroup_MultiErrorUnwrap(t *testing.T) {
 	errFirst := errors.New("first")
 	errSecond := errors.New("second")
