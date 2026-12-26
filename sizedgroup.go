@@ -52,15 +52,8 @@ func (g *SizedGroup) Go(fn func(ctx context.Context)) {
 		return
 	}
 
-	if g.preLock {
-		lockOk := g.sema.TryLock()
-		if !lockOk && g.discardIfFull {
-			// lock failed and discardIfFull is set, discard this goroutine
-			return
-		}
-		if !lockOk && !g.discardIfFull {
-			g.sema.Lock() // make sure we have block until lock is acquired
-		}
+	if g.preLock && !lockOrDiscard(g.sema, g.discardIfFull) {
+		return
 	}
 
 	g.wg.Add(1)
